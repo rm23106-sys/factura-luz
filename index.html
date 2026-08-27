@@ -1,3 +1,454 @@
 <!DOCTYPE html>
 <html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Factura de Luz — Función de Costo Lineal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F1E6;
+    --paper-edge:#EAE3D3;
+    --ink:#16263B;
+    --ink-soft:#4A5A72;
+    --teal:#0FA99F;
+    --teal-dark:#0B7F78;
+    --amber:#F2A93B;
+    --line:#D8D2C0;
+    --danger:#D9634B;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:
+      radial-gradient(circle at 20% 20%, #EFE9DA 0%, transparent 45%),
+      radial-gradient(circle at 80% 80%, #EFE9DA 0%, transparent 45%),
+      var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    padding:32px 16px;
+    display:flex;
+    justify-content:center;
+  }
+  .wrap{
+    width:100%;
+    max-width:880px;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--teal-dark);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:8px;height:8px;border-radius:50%;
+    background:var(--teal);
+    box-shadow:0 0 0 3px rgba(15,169,159,0.18);
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(26px,4vw,38px);
+    margin:0 0 6px 0;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--ink-soft);
+    font-size:15px;
+    margin:0 0 28px 0;
+    max-width:60ch;
+    line-height:1.5;
+  }
+
+  .receipt{
+    background:#FFFDF8;
+    border-radius:4px;
+    box-shadow:0 1px 0 var(--line), 0 18px 40px -20px rgba(22,38,59,0.35);
+    position:relative;
+    overflow:hidden;
+  }
+  .receipt::before, .receipt::after{
+    content:"";
+    position:absolute;
+    left:0; right:0;
+    height:14px;
+    background:
+      radial-gradient(circle, var(--paper) 6px, transparent 6.5px) 0 0 / 22px 100% repeat-x;
+  }
+  .receipt::before{ top:-1px; }
+  .receipt::after{ bottom:-1px; transform:rotate(180deg); }
+
+  .receipt-inner{
+    padding:34px 34px 30px 34px;
+  }
+
+  .r-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    border-bottom:1.5px dashed var(--line);
+    padding-bottom:18px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .r-head .company{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:14px;
+    letter-spacing:0.06em;
+  }
+  .r-head .company span{ color:var(--teal-dark); }
+  .r-head .meta{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-align:right;
+    line-height:1.6;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1.1fr 1fr;
+    gap:34px;
+  }
+  @media (max-width:680px){
+    .grid{ grid-template-columns:1fr; }
+  }
+
+  .field-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .field-label b{
+    color:var(--ink);
+    font-size:13px;
+    letter-spacing:0;
+  }
+
+  input[type=range]{
+    width:100%;
+    -webkit-appearance:none;
+    height:6px;
+    border-radius:3px;
+    background:linear-gradient(to right, var(--teal) 0%, var(--teal) var(--fill,40%), var(--line) var(--fill,40%), var(--line) 100%);
+    margin:8px 0 4px 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:20px;height:20px;border-radius:50%;
+    background:var(--ink);
+    border:3px solid #fff;
+    box-shadow:0 2px 6px rgba(22,38,59,0.4);
+    cursor:pointer;
+    margin-top:-7px;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:6px;border-radius:3px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;
+    background:var(--ink);
+    border:3px solid #fff;
+    box-shadow:0 2px 6px rgba(22,38,59,0.4);
+    cursor:pointer;
+  }
+
+  .kwh-row{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin-top:4px;
+  }
+  .kwh-val{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:34px;
+    color:var(--ink);
+  }
+  .kwh-unit{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    color:var(--ink-soft);
+  }
+
+  .params{
+    display:flex;
+    gap:18px;
+    margin-top:22px;
+  }
+  .param-box{
+    flex:1;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    padding:12px 14px;
+    background:#FBF9F3;
+  }
+  .param-box label{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .param-box input[type=number]{
+    width:100%;
+    border:none;
+    background:transparent;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:18px;
+    color:var(--teal-dark);
+    outline:none;
+  }
+  .param-hint{
+    font-size:10.5px;
+    color:var(--ink-soft);
+    margin-top:4px;
+    line-height:1.3;
+  }
+
+  .divider-v{
+    width:1.5px;
+    background:repeating-linear-gradient(to bottom, var(--line) 0 6px, transparent 6px 12px);
+  }
+
+  .formula-box{
+    text-align:center;
+    background:linear-gradient(135deg, #16263B, #0B7F78);
+    color:#fff;
+    border-radius:10px;
+    padding:20px 16px;
+    margin-bottom:20px;
+  }
+  .formula-box .f{
+    font-family:'JetBrains Mono',monospace;
+    font-size:22px;
+    font-weight:700;
+    letter-spacing:0.02em;
+  }
+  .formula-box .f .op{ opacity:0.65; font-weight:400; margin:0 3px; }
+  .formula-box .lbl{
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    opacity:0.75;
+    margin-top:6px;
+  }
+
+  .total-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    border-top:1.5px dashed var(--line);
+    padding-top:16px;
+  }
+  .total-row .t-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--ink-soft);
+  }
+  .total-row .t-value{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:30px;
+    color:var(--danger);
+  }
+
+  .graph-wrap{
+    margin-top:22px;
+  }
+  svg{ width:100%; height:auto; overflow:visible; }
+  .grid-line{ stroke:var(--line); stroke-width:1; }
+  .axis-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:9px;
+    fill:var(--ink-soft);
+  }
+  .cost-line{
+    fill:none;
+    stroke:var(--teal);
+    stroke-width:2.5;
+    stroke-linecap:round;
+  }
+  .cost-fixed-line{
+    fill:none;
+    stroke:var(--amber);
+    stroke-width:1.5;
+    stroke-dasharray:4 4;
+  }
+  .point-dot{
+    fill:var(--danger);
+    stroke:#fff;
+    stroke-width:2;
+  }
+
+  .footer-note{
+    margin-top:28px;
+    font-size:12.5px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    border-top:1.5px dashed var(--line);
+    padding-top:16px;
+  }
+  .footer-note b{ color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Recurso digital — álgebra en secundaria</div>
+  <h1>¿Cuánto pagaré este mes de luz?</h1>
+  <p class="sub">Mueve el medidor para simular tu consumo mensual y observa cómo la factura se calcula con una función lineal <b>C(x) = ax + b</b>.</p>
+
+  <div class="receipt">
+    <div class="receipt-inner">
+      <div class="r-head">
+        <div class="company">ENERGÍA <span>MUNICIPAL</span></div>
+        <div class="meta">FACTURA SIMULADA<br>N.I.C. 000-000-0<br id="date-line"></div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <div class="field-label">Consumo del mes <b id="kwh-badge">120 kWh</b></div>
+          <input type="range" id="kwh" min="0" max="400" value="120" step="1">
+          <div class="kwh-row">
+            <span class="kwh-val" id="kwh-display">120</span>
+            <span class="kwh-unit">kWh consumidos (x)</span>
+          </div>
+
+          <div class="params">
+            <div class="param-box">
+              <label>Tarifa por kWh (a)</label>
+              <input type="number" id="rate-a" value="0.19" step="0.01" min="0.01">
+              <div class="param-hint">Costo variable: sube según lo que consumas.</div>
+            </div>
+            <div class="param-box">
+              <label>Cargo fijo (b)</label>
+              <input type="number" id="rate-b" value="2.85" step="0.01" min="0">
+              <div class="param-hint">Se paga aunque el consumo sea cero.</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="formula-box">
+            <div class="f">C(x) <span class="op">=</span> <span id="f-a">0.19</span>x <span class="op">+</span> <span id="f-b">2.85</span></div>
+            <div class="lbl">función de costo lineal</div>
+          </div>
+
+          <div class="total-row">
+            <span class="t-label">Total a pagar</span>
+            <span class="t-value" id="total">$25.65</span>
+          </div>
+
+          <div class="graph-wrap">
+            <svg id="graph" viewBox="0 0 320 160" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <b>Cómo leerlo:</b> la línea punteada ámbar marca el cargo fijo <i>b</i> (lo que pagas aunque x = 0). La línea teal muestra cómo crece el total conforme aumenta el consumo <i>x</i>; su inclinación es la tarifa <i>a</i>. El punto rojo es tu factura actual.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const kwhSlider = document.getElementById('kwh');
+  const kwhDisplay = document.getElementById('kwh-display');
+  const kwhBadge = document.getElementById('kwh-badge');
+  const rateA = document.getElementById('rate-a');
+  const rateB = document.getElementById('rate-b');
+  const fA = document.getElementById('f-a');
+  const fB = document.getElementById('f-b');
+  const totalEl = document.getElementById('total');
+  const svg = document.getElementById('graph');
+  const dateLine = document.getElementById('date-line');
+
+  const months = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  const now = new Date();
+  dateLine.textContent = 'PERIODO: ' + months[now.getMonth()] + ' ' + now.getFullYear();
+
+  const PAD = {l:34, r:14, t:14, b:26};
+  const W = 320, H = 160;
+  const X_MAX = 400;
+
+  function calc(){
+    const x = parseFloat(kwhSlider.value);
+    const a = parseFloat(rateA.value) || 0;
+    const b = parseFloat(rateB.value) || 0;
+    return {x, a, b, total: a*x + b};
+  }
+
+  function xToPx(x){ return PAD.l + (x/X_MAX) * (W - PAD.l - PAD.r); }
+  function yToPx(y, yMax){ return (H - PAD.b) - (y/yMax) * (H - PAD.t - PAD.b); }
+
+  function render(){
+    const {x, a, b, total} = calc();
+
+    kwhDisplay.textContent = x;
+    kwhBadge.textContent = x + ' kWh';
+    kwhSlider.style.setProperty('--fill', (x/X_MAX*100) + '%');
+    fA.textContent = a.toFixed(2);
+    fB.textContent = b.toFixed(2);
+    totalEl.textContent = '$' + total.toFixed(2);
+
+    const yMax = Math.max(a * X_MAX + b, 10) * 1.1;
+
+    let svgHTML = '';
+    // grid lines
+    for(let i=0;i<=4;i++){
+      const gy = PAD.t + i*(H-PAD.t-PAD.b)/4;
+      svgHTML += `<line class="grid-line" x1="${PAD.l}" y1="${gy}" x2="${W-PAD.r}" y2="${gy}"/>`;
+    }
+    svgHTML += `<line class="grid-line" x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${H-PAD.b}" stroke-width="1.5"/>`;
+    svgHTML += `<line class="grid-line" x1="${PAD.l}" y1="${H-PAD.b}" x2="${W-PAD.r}" y2="${H-PAD.b}" stroke-width="1.5"/>`;
+
+    // fixed cost dashed line (b)
+    const bY = yToPx(b, yMax);
+    svgHTML += `<line class="cost-fixed-line" x1="${PAD.l}" y1="${bY}" x2="${W-PAD.r}" y2="${bY}"/>`;
+
+    // cost line C(x) = ax + b
+    const x0 = xToPx(0), y0 = yToPx(b, yMax);
+    const x1 = xToPx(X_MAX), y1 = yToPx(a*X_MAX + b, yMax);
+    svgHTML += `<line class="cost-line" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`;
+
+    // point
+    const px = xToPx(x), py = yToPx(total, yMax);
+    svgHTML += `<line x1="${px}" y1="${py}" x2="${px}" y2="${H-PAD.b}" class="grid-line" stroke-dasharray="2 2"/>`;
+    svgHTML += `<circle class="point-dot" cx="${px}" cy="${py}" r="5"/>`;
+
+    // axis labels
+    svgHTML += `<text class="axis-label" x="${PAD.l}" y="${H-6}">0</text>`;
+    svgHTML += `<text class="axis-label" x="${W-PAD.r-22}" y="${H-6}">${X_MAX} kWh</text>`;
+    svgHTML += `<text class="axis-label" x="2" y="${PAD.t+4}" transform="rotate(0)">$${yMax.toFixed(0)}</text>`;
+    svgHTML += `<text class="axis-label" x="2" y="${H-PAD.b}">$0</text>`;
+    svgHTML += `<text class="axis-label" x="${PAD.l+4}" y="${bY-4}" fill="#B8862A">b = $${b.toFixed(2)}</text>`;
+
+    svg.innerHTML = svgHTML;
+  }
+
+  [kwhSlider, rateA, rateB].forEach(el => el.addEventListener('input', render));
+  render();
+</script>
+</body>
 </html>
